@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starlight Chart — Survey of the Vermilion Reach</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #04060f; height: 100%; overflow: hidden; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #dfe8ff; }
+  #stage { position: relative; width: 1440px; height: 900px; margin: 0 auto; background: #04060f; }
+  #game { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; display: block; }
+  .panel { background: rgba(6, 12, 28, 0.78); border: 1px solid rgba(127, 212, 255, 0.25); border-radius: 8px; }
+  #hud { position: absolute; left: 12px; right: 12px; top: 12px; height: 64px; display: flex; align-items: center; gap: 18px; padding: 8px 16px; }
+  #hud .brand { font-size: 17px; font-weight: 700; letter-spacing: 2px; color: #ffb454; white-space: nowrap; }
+  #hud .brand small { display: block; font-size: 10px; letter-spacing: 3px; color: #8fa3c8; font-weight: 400; }
+  .meter { min-width: 170px; }
+  .meter label { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 1px; color: #8fa3c8; }
+  .meter label b { color: #dfe8ff; }
+  .bar { height: 9px; margin-top: 4px; background: rgba(255,255,255,0.10); border-radius: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb454, #ffd98a); border-radius: 5px; }
+  .bar i.low { background: linear-gradient(90deg, #ff5d5d, #ff9a5d); }
+  .stat { text-align: center; min-width: 64px; }
+  .stat b { display: block; font-size: 19px; color: #7fd4ff; }
+  .stat span { font-size: 10px; letter-spacing: 2px; color: #8fa3c8; }
+  .stat.warn b { color: #ff9a5d; }
+  #objective { margin-left: auto; text-align: right; font-size: 12px; line-height: 1.5; color: #c9d6f2; }
+  #objective b { color: #ffb454; }
+  #log { position: absolute; right: 12px; top: 88px; width: 308px; max-height: 300px; padding: 10px 12px; overflow: hidden; }
+  #log h2 { font-size: 11px; letter-spacing: 3px; color: #8fa3c8; margin-bottom: 8px; }
+  #logList { list-style: none; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; }
+  #logList li { padding: 4px 0; border-top: 1px solid rgba(127, 212, 255, 0.12); color: #c9d6f2; }
+  #logList li:first-child { border-top: 0; }
+  #logList li .t { color: #ffb454; }
+  #logList li.fresh { color: #ffffff; }
+  #minimap { position: absolute; left: 12px; bottom: 12px; width: 208px; height: 158px; border: 1px solid rgba(127, 212, 255, 0.25); border-radius: 8px; background: rgba(6, 12, 28, 0.78); }
+  #hint { position: absolute; left: 232px; bottom: 12px; padding: 8px 12px; font-size: 12px; line-height: 1.6; color: #8fa3c8; }
+  #hint b { color: #dfe8ff; }
+  #banner { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+  #banner.show { opacity: 1; }
+  #banner h2 { font-size: 30px; letter-spacing: 4px; color: #ffd98a; text-shadow: 0 2px 18px rgba(0,0,0,0.8); }
+  #banner p { font-size: 15px; color: #dfe8ff; text-shadow: 0 2px 12px rgba(0,0,0,0.8); margin-top: 4px; }
+  #overlay, #endcard { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3, 5, 12, 0.82); }
+  #overlay[hidden], #endcard[hidden] { display: none; }
+  .card { width: 640px; padding: 34px 40px; text-align: center; background: rgba(8, 15, 34, 0.95); border: 1px solid rgba(127, 212, 255, 0.35); border-radius: 14px; }
+  .card h1 { font-size: 38px; letter-spacing: 5px; color: #ffb454; }
+  .card h3 { font-size: 13px; letter-spacing: 4px; color: #7fd4ff; margin-top: 6px; font-weight: 400; }
+  .card p { font-size: 15px; line-height: 1.65; color: #c9d6f2; margin-top: 16px; }
+  .card .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; text-align: left; font-size: 13px; color: #8fa3c8; margin-top: 18px; }
+  .card .controls b { color: #dfe8ff; }
+  .card button { margin-top: 22px; padding: 12px 34px; font-size: 16px; letter-spacing: 2px; color: #081020; background: #ffb454; border: 0; border-radius: 8px; cursor: pointer; font-weight: 700; }
+  .card button:hover { background: #ffd98a; }
+  #endTitle { font-size: 30px; letter-spacing: 3px; color: #ffb454; }
+  #endStats { margin-top: 14px; font-size: 15px; line-height: 1.9; color: #c9d6f2; }
+  #endStats b { color: #7fd4ff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1440" height="900"></canvas>
+
+  <div id="hud" class="panel">
+    <div class="brand">STARLIGHT CHART<small>SURVEY VESSEL KESTREL</small></div>
+    <div class="meter">
+      <label><span>FUEL</span><b id="fuelText">100</b></label>
+      <div class="bar"><i id="fuelFill" style="width:100%"></i></div>
+    </div>
+    <div class="stat"><b id="oreText">0</b><span>ORE</span></div>
+    <div class="stat"><b id="waterText">0</b><span>WATER</span></div>
+    <div class="stat"><b id="dataText">0</b><span>DATA</span></div>
+    <div class="stat" id="clockStat"><b id="clockText">12:00</b><span>WINDOW</span></div>
+    <div id="objective">Survey the Reach<br><b id="surveyText">0 / 9 sites charted</b></div>
+  </div>
+
+  <div id="log" class="panel">
+    <h2>DISCOVERY LOG</h2>
+    <ul id="logList"></ul>
+  </div>
+
+  <canvas id="minimap" width="208" height="158"></canvas>
+  <div id="hint" class="panel"><b>W A S D</b> thrust &amp; steer &nbsp;·&nbsp; <b>Space / Click</b> scan &nbsp;·&nbsp; <b>E</b> dock &amp; survey &nbsp;·&nbsp; <b>T</b> call tug &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>R</b> restart</div>
+
+  <div id="banner"><h2 id="bannerTitle"></h2><p id="bannerSub"></p></div>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>STARLIGHT CHART</h1>
+      <h3>SURVEY OF THE VERMILION REACH</h3>
+      <p>You are the survey pilot of the <b>Kestrel</b>, alone in a star belt no chart has ever finished.
+      Nine sites wait out there — volcanic Ember Cauldron, the singing ice of Pale Choir, the drifting
+      colony ship <i>Mawar</i> — and a twelve-hour window to chart them all. Fuel is finite, the clock
+      never stops, and every discovery changes the route home.</p>
+      <div class="controls">
+        <div><b>W / &uarr;</b> — thrust</div><div><b>A D / &larr; &rarr;</b> — steer</div>
+        <div><b>S / &darr;</b> — brake</div><div><b>Space / Click</b> — scan pulse</div>
+        <div><b>E</b> — dock &amp; survey a site</div><div><b>T</b> — call the tug (10 ore)</div>
+        <div><b>P</b> — pause</div><div><b>R</b> — restart expedition</div>
+      </div>
+      <button id="launchBtn">LAUNCH EXPEDITION</button>
+    </div>
+  </div>
+
+  <div id="endcard" hidden>
+    <div class="card">
+      <h2 id="endTitle">EXPEDITION COMPLETE</h2>
+      <div id="endStats"></div>
+      <p id="endNote"></p>
+      <button id="againBtn">FLY AGAIN &nbsp;(R)</button>
+    </div>
+  </div>
+</div>
+<script src="src/config.js"></script>
+<script src="src/world.js"></script>
+<script src="src/ship.js"></script>
+<script src="src/input.js"></script>
+<script src="src/render.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
